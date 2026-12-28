@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>V75 Parallel DigitMatch Bot</title>
+  <style>
+    :root {
+      --bg: #0e0e0e;
+      --card: #181818;
+      --border: #2c2c2c;
+      --text: #f2f2f2;
+      --muted: #9a9a9a;
+      --green: #4bb4b3;
+      --red: #ec3f3f;
+      --accent: #ff444f;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 16px;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+    }
+    .container {
+      width: 100%;
+      max-width: 560px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+    h2 { margin: 0; font-size: 1.3rem; }
+    .auth-badge {
+      font-size: 0.75rem;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: #222;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .auth-badge.logged-in {
+      color: var(--green);
+      border-color: rgba(75, 180, 179, 0.45);
+    }
+    p.sub { margin: 0 0 16px; color: var(--muted); font-size: 0.85rem; }
+    .auth-bar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    select {
+      flex: 1;
+      min-width: 180px;
+      background: #101010;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 10px;
+      border-radius: 6px;
+      font-size: 0.9rem;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+    label { font-size: 0.78rem; color: var(--muted); }
+    input {
+      background: #101010;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 10px;
+      border-radius: 6px;
+      font-size: 0.9rem;
+    }
+    .btn-row { display: flex; gap: 10px; margin-top: 10px; }
+    button {
+      padding: 10px 14px;
+      border: none;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.92rem;
+    }
+    #loginBtn { background: #2a2a2a; color: #fff; border: 1px solid #444; white-space: nowrap; }
+    #loginBtn.logged-in { background: #1f3a3a; color: var(--green); border-color: var(--green); }
+    #startBtn { flex: 1; background: var(--accent); color: #fff; }
+    #stopBtn { flex: 1; background: #333; color: #fff; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 16px 0;
+    }
+    .stat-box {
+      background: #111;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+    .stat-label { font-size: 0.72rem; color: var(--muted); }
+    .stat-val { font-size: 1rem; font-weight: 700; margin-top: 4px; }
+    .pos { color: var(--green); }
+    .neg { color: var(--red); }
+    #log {
+      background: #0a0a0a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      height: 210px;
+      overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+      line-height: 1.45;
+    }
+    .log-win { color: var(--green); }
+    .log-loss { color: var(--red); }
+    .log-info { color: #ccc; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="top-bar">
+      <h2>V75 Parallel DigitMatch Bot</h2>
+      <span id="authBadge" class="auth-badge">Logged out</span>
+    </div>
+    <p class="sub">5 random unique digits (0–9) · 1 tick · 1.5x Martingale</p>
+
+    <div class="auth-bar">
+      <select id="accountSelect" disabled>
+        <option value="">Connect via Deriv Log In</option>
+      </select>
+      <button id="loginBtn" type="button">Log In with Deriv</button>
+    </div>
+
+    <div class="grid">
+      <div class="field">
+        <label for="baseStake">Base Stake ($)</label>
+        <input type="number" id="baseStake" step="0.05" min="1.75" value="1.75" />
+      </div>
+      <div class="field">
+        <label for="takeProfit">Take Profit ($)</label>
+        <input type="number" id="takeProfit" step="0.50" min="0.50" value="5.00" />
+      </div>
+      <div class="field">
+        <label for="stopLoss">Stop Loss ($)</label>
+        <input type="number" id="stopLoss" step="0.50" min="0.50" value="10.00" />
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button id="startBtn" type="button" disabled>Start Bot</button>
+      <button id="stopBtn" type="button" disabled>Stop Bot</button>
+    </div>
+
+    <div class="stats">
+      <div class="stat-box">
+        <div class="stat-label">Balance</div>
+        <div class="stat-val" id="balanceVal">--</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Total P/L</div>
+        <div class="stat-val" id="pnlVal">$0.00</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Loss Streak</div>
+        <div class="stat-val" id="streakVal">0</div>
+      </div>
+    </div>
+
+    <div id="log" aria-live="polite"></div>
+  </div>
+
+  <script>
+    const APP_ID = "35mvw3oUg9iQhoTCNsBNT";
+    const OAUTH_BASE = "https://oauth.deriv.com/oauth2/authorize";
+    const SYMBOL = "R_75";
+    const NUM_DIGITS = 5;
+    const MARTINGALE = 1.5;
+    const STORAGE_KEY = "deriv_oauth_accounts_v1";
+
+    let ws = null;
+    let accounts = [];
+    let activeAccount = null;
+    let isLoggedIn = false;
+    let isRunning = false;
+    let totalProfit = 0;
+    let consecutiveLosses = 0;
+    let roundNumber = 0;
+    let baseStake = 1.75;
+    let takeProfit = 5.0;
+    let stopLoss = 10.0;
+    let currentRoundContracts = {};
+    let pendingBuys = 0;
+    let settledCount = 0;
+    let roundProfit = 0;
+    let currency = "USD";
+    let roundTimer = null;
+
+    const accountSelect = document.getElementById("accountSelect");
+    const loginBtn = document.getElementById("loginBtn");
+    const authBadge = document.getElementById("authBadge");
+    const logEl = document.getElementById("log");
+    const balanceEl = document.getElementById("balanceVal");
+    const pnlEl = document.getElementById("pnlVal");
+    const streakEl = document.getElementById("streakVal");
+    const startBtn = document.getElementById("startBtn");
+    const stopBtn = document.getElementById("stopBtn");
+
+    function addLog(msg, cls = "log-info") {
+      const div = document.createElement("div");
+      div.className = cls;
+      div.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+      logEl.appendChild(div);
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function updateStats() {
+      pnlEl.textContent = `${totalProfit >= 0 ? "+" : ""}$${totalProfit.toFixed(2)}`;
+      pnlEl.className = "stat-val " + (totalProfit > 0 ? "pos" : totalProfit < 0 ? "neg" : "");
+      streakEl.textContent = consecutiveLosses;
+    }
+
+    function setAuthUI(loggedIn, account = null) {
+      isLoggedIn = loggedIn;
+      loginBtn.textContent = loggedIn ? "Log Out" : "Log In with Deriv";
+      loginBtn.classList.toggle("logged-in", loggedIn);
+      authBadge.textContent = loggedIn && account ? `${account.loginid} (${account.currency})` : "Logged out";
+      authBadge.classList.toggle("logged-in", loggedIn);
+      accountSelect.disabled = !loggedIn || isRunning;
+      startBtn.disabled = !loggedIn || isRunning;
+    }
+
+    function parseOAuthCallback() {
+      const params = new URLSearchParams(window.location.search);
+      const parsed = [];
+      for (let i = 1; ; i++) {
+        const acct = params.get(`acct${i}`);
+        const token = params.get(`token${i}`);
+        const cur = params.get(`cur${i}`) || "USD";
+        if (!acct || !token) break;
+        parsed.push({ loginid: acct, token, currency: cur });
+      }
+      if (parsed.length > 0) {
+        sessionStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+        const cleanUrl = `${window.location.origin}${window.location.pathname}`;
+        window.history.replaceState({}, document.title, cleanUrl);
+        return parsed;
+      }
+      try {
+        return JSON.parse(sessionStorage.getItem(STORAGE_KEY) || "[]");
+      } catch {
+        return [];
+      }
+    }
+
+    function populateAccounts(list) {
+      accounts = list;
+      accountSelect.innerHTML = "";
+      if (!list.length) {
+        accountSelect.innerHTML = `<option value="">Connect via Deriv Log In</option>`;
+        return;
+      }
+      list.forEach((acc, idx) => {
+        const opt = document.createElement("option");
+        opt.value = String(idx);
+        opt.textContent = `${acc.loginid} (${acc.currency})`;
+        accountSelect.appendChild(opt);
+      });
+      const demoIdx = list.findIndex((a) => a.loginid.startsWith("VR"));
+      accountSelect.value = String(demoIdx >= 0 ? demoIdx : 0);
+      activeAccount = list[Number(accountSelect.value)];
+    }
+
+    function startOAuthLogin() {
+      const redirectUrl = `${window.location.origin}${window.location.pathname}`;
+      const authUrl = `${OAUTH_BASE}?app_id=${encodeURIComponent(APP_ID)}&redirect_uri=${encodeURIComponent(redirectUrl)}`;
+      if (window.top && window.top !== window.self) {
+        window.top.location.href = authUrl;
+      } else {
+        window.location.href = authUrl;
+      }
+    }
+
+    function stopBot(reason = "Bot stopped.") {
+      isRunning = false;
+      if (roundTimer) {
+        clearTimeout(roundTimer);
+        roundTimer = null;
+      }
+      stopBtn.disabled = true;
+      startBtn.disabled = !isLoggedIn;
+      accountSelect.disabled = !isLoggedIn;
+      addLog(reason, "log-info");
+    }
+
+    function logout() {
+      stopBot("Logged out.");
+      sessionStorage.removeItem(STORAGE_KEY);
+      if (ws && ws.readyState <= 1) ws.close();
+      ws = null;
+      activeAccount = null;
+      populateAccounts([]);
+      balanceEl.textContent = "--";
+      setAuthUI(false);
+    }
+
+    function pickUniqueDigits(count) {
+      const pool = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+      return pool.slice(0, count);
+    }
+
+    function runRound() {
+      if (!isRunning || !isLoggedIn || !ws || ws.readyState !== WebSocket.OPEN) return;
+      if (totalProfit >= takeProfit) return stopBot(`TAKE PROFIT reached (+$${totalProfit.toFixed(2)}).`);
+      if (totalProfit <= -stopLoss) return stopBot(`STOP LOSS reached ($${totalProfit.toFixed(2)}).`);
+
+      roundNumber++;
+      const totalStake = baseStake * Math.pow(MARTINGALE, consecutiveLosses);
+      const perDigit = Math.max(0.35, Math.round((totalStake / NUM_DIGITS) * 100) / 100);
+      const digits = pickUniqueDigits(NUM_DIGITS);
+
+      currentRoundContracts = {};
+      pendingBuys = NUM_DIGITS;
+      settledCount = 0;
+      roundProfit = 0;
+
+      addLog(`Round #${roundNumber} | Digits: [${digits.join(", ")}] | $${perDigit.toFixed(2)}/digit (Total: $${(perDigit * NUM_DIGITS).toFixed(2)})`);
+
+      digits.forEach((digit) => {
+        ws.send(JSON.stringify({
+          buy: 1,
+          price: perDigit,
+          parameters: {
+            amount: perDigit,
+            basis: "stake",
+            contract_type: "DIGITMATCH",
+            currency,
+            duration: 1,
+            duration_unit: "t",
+            symbol: SYMBOL,
+            barrier: String(digit)
+          }
+        }));
+      });
+    }
+
+    function connectAccount(account) {
+      if (!account) return;
+      if (ws && ws.readyState <= 1) ws.close();
+
+      addLog(`Authorizing ${account.loginid}...`);
+      ws = new WebSocket(`wss://ws.derivws.com/websockets/v3?app_id=${encodeURIComponent(APP_ID)}`);
+
+      ws.onopen = () => ws.send(JSON.stringify({ authorize: account.token }));
+
+      ws.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        if (data.error) {
+          addLog(`API Error: ${data.error.message}`, "log-loss");
+          if (data.msg_type === "authorize") {
+            logout();
+            return;
+          }
+          if (data.msg_type === "buy") {
+            pendingBuys = Math.max(0, pendingBuys - 1);
+            if (pendingBuys === 0 && Object.keys(currentRoundContracts).length === 0 && isRunning) {
+              roundTimer = setTimeout(runRound, 1500);
+            }
+          }
+          return;
+        }
+
+        if (data.msg_type === "authorize") {
+          currency = data.authorize.currency || account.currency || "USD";
+          balanceEl.textContent = `${data.authorize.balance} ${currency}`;
+          setAuthUI(true, { loginid: data.authorize.loginid, currency });
+          addLog(`Authorized: ${data.authorize.loginid} (${data.authorize.balance} ${currency})`);
+          ws.send(JSON.stringify({ balance: 1, subscribe: 1 }));
+        }
+
+        if (data.msg_type === "balance") {
+          balanceEl.textContent = `${data.balance.balance} ${data.balance.currency}`;
+        }
+
+        if (data.msg_type === "buy") {
+          const cid = data.buy.contract_id;
+          currentRoundContracts[cid] = false;
+          pendingBuys = Math.max(0, pendingBuys - 1);
+          ws.send(JSON.stringify({ proposal_open_contract: 1, contract_id: cid, subscribe: 1 }));
+        }
+
+        if (data.msg_type === "proposal_open_contract") {
+          const poc = data.proposal_open_contract;
+          const cid = poc.contract_id;
+          if (poc.is_sold === 1 && currentRoundContracts[cid] === false) {
+            currentRoundContracts[cid] = true;
+            roundProfit += parseFloat(poc.profit);
+            settledCount++;
+            if (data.subscription && data.subscription.id) {
+              ws.send(JSON.stringify({ forget: data.subscription.id }));
+            }
+            const expectedCount = Object.keys(currentRoundContracts).length;
+            if (pendingBuys === 0 && settledCount >= expectedCount && expectedCount > 0) {
+              totalProfit += roundProfit;
+              if (roundProfit > 0) {
+                addLog(`Round #${roundNumber} WIN: +$${roundProfit.toFixed(2)}`, "log-win");
+                consecutiveLosses = 0;
+              } else {
+                addLog(`Round #${roundNumber} LOSS: $${roundProfit.toFixed(2)}`, "log-loss");
+                consecutiveLosses++;
+              }
+              updateStats();
+              if (isRunning) roundTimer = setTimeout(runRound, 1000);
+            }
+          }
+        }
+      };
+
+      ws.onerror = () => addLog("WebSocket error occurred.", "log-loss");
+      ws.onclose = () => {
+        if (isRunning) stopBot("Connection closed.");
+      };
+    }
+
+    loginBtn.addEventListener("click", () => (isLoggedIn ? logout() : startOAuthLogin()));
+
+    accountSelect.addEventListener("change", () => {
+      if (isRunning) return;
+      activeAccount = accounts[Number(accountSelect.value)];
+      connectAccount(activeAccount);
+    });
+
+    startBtn.addEventListener("click", () => {
+      if (!isLoggedIn || !activeAccount) return addLog("Log in with Deriv first.", "log-loss");
+      baseStake = parseFloat(document.getElementById("baseStake").value) || 1.75;
+      takeProfit = parseFloat(document.getElementById("takeProfit").value) || 5.0;
+      stopLoss = parseFloat(document.getElementById("stopLoss").value) || 10.0;
+
+      isRunning = true;
+      totalProfit = 0;
+      consecutiveLosses = 0;
+      roundNumber = 0;
+      logEl.innerHTML = "";
+      updateStats();
+      startBtn.disabled = true;
+      accountSelect.disabled = true;
+      stopBtn.disabled = false;
+      runRound();
+    });
+
+    stopBtn.addEventListener("click", () => stopBot("Stopped by user."));
+
+    const initialAccounts = parseOAuthCallback();
+    if (initialAccounts.length) {
+      populateAccounts(initialAccounts);
+      connectAccount(activeAccount);
+    }
+  </script>
+</body>
+</html>
